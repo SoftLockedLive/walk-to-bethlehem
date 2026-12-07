@@ -11,3 +11,5 @@ progress lives in the browser's localStorage (key `walk-to-bethlehem`), with Bac
 
 Preview any date without touching saved data: `?today=2026-12-25`.
 Bump `CACHE` in `site/sw.js` when the file list changes.
+The page follows the phone's light/dark setting (CSS only, no toggle). `site/og.png` is the 1200×630 link preview.
+Service worker also registers on `localhost`, so offline can be tested locally.

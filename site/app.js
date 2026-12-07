@@ -8,13 +8,32 @@ const KEY = "walk-to-bethlehem";
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const icon = (id, cls = "") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// A button that was just pressed ignores more presses for a moment.
+function settling(b, ms = 450) {
+  const t = performance.now();
+  if (b._lastPress && t - b._lastPress < ms) return true;
+  b._lastPress = t;
+  return false;
+}
+// Wrong input: a short sideways shake (a gentle glow instead when motion is reduced).
+function shake(el) {
+  if (!el) return;
+  el.classList.remove("shake");
+  void el.offsetWidth;
+  el.classList.add("shake");
+  setTimeout(() => el.classList.remove("shake"), 420);
+}
 
 // ---------- State ----------
 let state = load();
 function load() {
   try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch { return blankState(); }
 }
+let unsaved = false; // a reflection still waiting on its short typing pause
 function save() {
+  unsaved = false;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast("Couldn't save", "Your browser's storage is full or turned off."); }
 }
 
@@ -55,7 +74,7 @@ function dayPanel(n, { today = false, sheet = false } = {}) {
        </div>`;
 
   const readRow = `<div class="read-row">
-      <a class="btn primary" href="${xmas ? CHRISTMAS_URL : lukeUrl(n)}" target="_blank" rel="noopener">
+      <a class="btn" data-readlink href="${xmas ? CHRISTMAS_URL : lukeUrl(n)}" target="_blank" rel="noopener">
         ${icon("i-book")} <span>Read ${xmas ? "Luke 2:1–20" : `Luke ${n}`}</span> ${icon("i-out")}</a>
       ${xmas ? "" : `<button type="button" class="btn" data-read aria-pressed="false"></button>`}
     </div>`;
@@ -66,11 +85,12 @@ function dayPanel(n, { today = false, sheet = false } = {}) {
         <div class="goal-line"><strong data-goal></strong><span data-goal-sub></span></div>
         <div class="walk-actions">
           <div class="stepper">
-            <button type="button" data-step="-0.25" aria-label="Quarter mile less">−</button>
+            <button type="button" data-step="-0.25" data-minus aria-label="Quarter mile less">−</button>
             <label><input data-miles inputmode="decimal" enterkeyhint="done" aria-label="Miles walked"><span class="unit">mi</span></label>
             <button type="button" data-step="0.25" aria-label="Quarter mile more">+</button>
           </div>
-          ${today || xmas ? `<button type="button" class="btn ${xmas ? "gold" : "primary"} wide" data-journey>${icon("i-walk")} ${xmas ? "Celebration walk" : "Start Journey Mode"}</button>` : ""}
+          <p class="field-error" data-miles-error role="alert" hidden></p>
+          ${today || xmas ? `<button type="button" class="btn wide" data-journey>${icon("i-walk")} ${xmas ? "Celebration walk" : "Start Journey Mode"}</button>` : ""}
         </div>
       </div>`;
 
@@ -91,18 +111,27 @@ function dayPanel(n, { today = false, sheet = false } = {}) {
     ta.addEventListener("input", () => {
       d()[ta.dataset.field] = ta.value;
       clearTimeout(t);
+      unsaved = true;
+      $("[data-saved]", el).textContent = "";
       t = setTimeout(() => { save(); $("[data-saved]", el).textContent = "Saved"; }, 400);
     });
   }
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
+    // Toggles ignore a burst of taps: five fast taps on "Mark day complete" log it once.
+    if ((b.hasAttribute("data-read") || b.hasAttribute("data-done")) && settling(b)) return;
     if (b.hasAttribute("data-read")) { d().read = !d().read; commit(); }
     else if (b.hasAttribute("data-done")) {
       d().done = !d().done;
       commit();
-      if (d().done) toast(`Dec ${n} complete`, d().miles ? `${fmt(d().miles)} miles closer to Bethlehem.` : "One more day on the road.");
+      if (d().done) {
+        b.classList.add("just-done");
+        setTimeout(() => b.classList.remove("just-done"), 700);
+        toast(`Dec ${n} complete`, d().miles ? `${fmt(d().miles)} miles closer to Bethlehem.` : "One more day on the road.");
+      }
     } else if (b.dataset.step) {
+      if (b.disabled) return;
       d().miles = parseMiles(round2(d().miles + Number(b.dataset.step)));
       commit();
     } else if (b.hasAttribute("data-journey")) {
@@ -112,8 +141,26 @@ function dayPanel(n, { today = false, sheet = false } = {}) {
   });
   const milesInput = $("[data-miles]", el);
   if (milesInput) {
-    const apply = () => { d().miles = parseMiles(milesInput.value); commit(); };
-    milesInput.addEventListener("change", apply);
+    const err = $("[data-miles-error]", el);
+    const valid = (v) => /^\s*(\d+([.,]\d*)?|[.,]\d+)?\s*$/.test(v) && parseMiles(v) <= 99;
+    const showErr = (msg) => {
+      err.textContent = msg; err.hidden = !msg;
+      if (msg) shake($(".stepper", el));
+    };
+    // Typing is saved as you go, so closing the app mid-entry keeps the number.
+    milesInput.addEventListener("input", () => {
+      if (valid(milesInput.value)) { d().miles = parseMiles(milesInput.value); save(); showErr(""); }
+    });
+    milesInput.addEventListener("change", () => {
+      if (!valid(milesInput.value)) {
+        showErr(parseMiles(milesInput.value) > 99 ? "That's more than a day's walk. Try 99 or less." : "Use a number, like 3.5");
+        milesInput.value = fmt(d().miles);
+        return;
+      }
+      showErr("");
+      d().miles = parseMiles(milesInput.value);
+      commit();
+    });
     milesInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); milesInput.blur(); } });
     milesInput.addEventListener("focus", () => milesInput.select());
   }
@@ -125,6 +172,15 @@ function dayPanel(n, { today = false, sheet = false } = {}) {
     const dn = $("[data-done]", el);
     if (dn) { dn.setAttribute("aria-pressed", day.done); dn.innerHTML = day.done ? `${icon("i-check")} Day complete` : "Mark day complete"; }
     if (milesInput && document.activeElement !== milesInput) milesInput.value = fmt(day.miles);
+    const minus = $("[data-minus]", el);
+    if (minus) {
+      minus.disabled = day.miles <= 0;
+      minus.setAttribute("aria-label", day.miles <= 0 ? "Quarter mile less (already at 0)" : "Quarter mile less");
+    }
+    // One filled button at a time: read first, then walk.
+    const rl = $("[data-readlink]", el), jb = $("[data-journey]", el);
+    rl?.classList.toggle("primary", xmas || !day.read);
+    jb?.classList.toggle("primary", !xmas && day.read);
     const g = $("[data-goal]", el), gs = $("[data-goal-sub]", el);
     if (g) {
       const st = stats(state, when.day);
@@ -195,9 +251,6 @@ function renderProgress() {
   const st = stats(state, when.day);
   const perDay = when.phase === "during" ? st.perDay : when.phase === "before" ? st.todayTarget : 0;
   $("#progress").innerHTML = `
-    <div class="big-miles">${fmt(st.done)}<small>of ${st.goal} mi</small></div>
-    <div></div>
-    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${st.pct}" aria-label="Journey progress"><i style="transform:scaleX(${st.pct / 100})"></i></div>
     <div class="stat-row">
       <div class="stat"><b>${st.pct}%</b><span>of the way</span></div>
       <div class="stat"><b>${fmt(st.remaining)}</b><span>miles to go</span></div>
@@ -209,47 +262,87 @@ function renderProgress() {
         : `<div class="stat"><b>${st.best}</b><span>best run (days)</span></div>`}
     </div>`;
   $("#perDayAside").textContent = `About ${fmt(round2(st.goal / DAYS))} miles a day`;
-  $("#eyebrow").textContent = `Dec 1–24 · ${st.goal} miles`;
   $("#goalWords").textContent = `${st.goal} miles`;
   renderMap(st);
+  renderTrail(st);
+}
+
+// ---------- The trail: always in view at the top ----------
+const NEXT_WORDS = { quarter: "a quarter of the way", half: "halfway", three: "three quarters of the way", goal: "Bethlehem" };
+function renderTrail(st) {
+  const box = $("#trail");
+  const f = Math.min(1, st.done / st.goal);
+  // Nazareth is already behind you: the line starts a little filled, never empty.
+  const shown = f >= 1 ? 1 : 0.035 + f * 0.965;
+  const ms = milestones(st.goal);
+  const next = ms.find((m) => m.mile > st.done);
+  let line;
+  if (f >= 1) line = `<b>${fmt(st.done)}</b> miles. <span class="trail-win">You made it to Bethlehem.</span>`;
+  else if (!st.done) line = `<b>0</b> of ${st.goal} miles. <span>Mile 1 is the first step out of Nazareth.</span>`;
+  else {
+    const gap = fmt(round2(next.mile - st.done));
+    const what = next.kind ? NEXT_WORDS[next.kind] : `mile ${next.mile}`;
+    line = `<b>${fmt(st.done)}</b> of ${st.goal} miles. <span>${gap} more to ${what}.</span>`;
+  }
+  const stops = ms.filter((m) => m.kind).map((m) => {
+    const at = 0.035 + (m.mile / st.goal) * 0.965;
+    return `<span class="trail-stop ${st.done >= m.mile ? "on" : ""}" style="--at:${(at * 100).toFixed(2)}%" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><use href="#star"/></svg></span>`;
+  }).join("");
+  if (!box.firstChild) {
+    box.innerHTML = `<p class="trail-line"></p>
+      <div class="trail-track" role="progressbar" aria-valuemin="0" aria-valuemax="${st.goal}" aria-label="Miles walked">
+        <i class="trail-fill"></i><span class="trail-stops"></span><span class="trail-walker" aria-hidden="true"></span>
+      </div>
+      <div class="trail-ends"><span>Nazareth</span><span>Bethlehem</span></div>`;
+    // First paint: grow in from Nazareth.
+    box.style.setProperty("--f", 0);
+    requestAnimationFrame(() => requestAnimationFrame(() => box.style.setProperty("--f", shown)));
+  } else box.style.setProperty("--f", shown);
+  $(".trail-line", box).innerHTML = line;
+  $(".trail-stops", box).innerHTML = stops;
+  $(".trail-track", box).setAttribute("aria-valuenow", st.done);
+  box.classList.toggle("arrived", f >= 1);
 }
 
 const ROUTE = "M26 206 C 72 198, 58 176, 108 172 S 176 186, 198 160 S 226 130, 268 134 S 318 132, 338 114";
 function renderMap(st) {
   const map = $("#map");
   if (!map.firstChild) {
-    map.innerHTML = `<svg viewBox="0 0 400 228" role="img" aria-label="Illustrated road to Bethlehem">
+    // Colours come from CSS, so the same road is drawn by day or by night.
+    const stars = [[40, 30], [92, 52], [150, 22], [204, 46], [262, 18], [300, 58], [118, 84], [24, 74], [380, 66], [236, 80]]
+      .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 0.9 : 1.4}"/>`).join("");
+    map.innerHTML = `<svg viewBox="0 0 400 228" role="img" aria-label="Illustrated road from Nazareth to Bethlehem">
       <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7efdc"/><stop offset="1" stop-color="#fbf6ea"/></linearGradient>
-        <radialGradient id="halo"><stop offset="0" stop-color="#f6dc9c" stop-opacity=".9"/><stop offset="1" stop-color="#f6dc9c" stop-opacity="0"/></radialGradient>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sky-1"/><stop offset="1" class="sky-2"/></linearGradient>
       </defs>
       <rect width="400" height="228" fill="url(#sky)"/>
-      <circle class="glow" cx="346" cy="42" r="30" fill="url(#halo)"/>
-      <g transform="translate(333 29) scale(.4)" color="#a8781f"><use href="#star" width="64" height="64"/></g>
-      <path d="M0 128 L34 104 L58 116 L96 80 L132 112 L170 88 L206 108 L246 72 L282 100 L318 86 L352 104 L400 90 V228 H0Z" fill="#dfe2d3"/>
-      <path d="M0 150 Q54 126 112 144 T226 134 T330 126 T400 122 V228 H0Z" fill="#c8d6c1"/>
-      <path d="M268 140 Q310 102 362 106 Q392 110 400 116 V228 H260Z" fill="#b6cbb0"/>
-      <path d="M0 196 Q70 166 150 186 T300 176 T400 170 V228 H0Z" fill="#a7c0a2"/>
-      <g fill="#fbf6ea" stroke="#0f4a32" stroke-width="1.2" stroke-linejoin="round">
+      <g class="night-stars">${stars}</g>
+      <g transform="translate(333 29) scale(.4)" class="m-star"><use href="#star" width="64" height="64"/></g>
+      <path class="hill-1" d="M0 128 L34 104 L58 116 L96 80 L132 112 L170 88 L206 108 L246 72 L282 100 L318 86 L352 104 L400 90 V228 H0Z"/>
+      <path class="hill-2" d="M0 150 Q54 126 112 144 T226 134 T330 126 T400 122 V228 H0Z"/>
+      <path class="hill-3" d="M268 140 Q310 102 362 106 Q392 110 400 116 V228 H260Z"/>
+      <path class="hill-4" d="M0 196 Q70 166 150 186 T300 176 T400 170 V228 H0Z"/>
+      <g class="town" stroke-width="1.2" stroke-linejoin="round">
         <rect x="321" y="99" width="14" height="11"/><rect x="335" y="93" width="17" height="17"/>
         <path d="M339 93 a4.5 4.5 0 0 1 9 0"/><rect x="352" y="101" width="15" height="9"/>
-        <path d="M341.5 110 v-5 a2 2 0 0 1 4 0 v5" fill="#0f4a32" stroke="none"/>
-        <path d="M326 110 v-3.5 a1.5 1.5 0 0 1 3 0 v3.5" fill="#0f4a32" stroke="none"/>
-        <rect x="357" y="104" width="3" height="3" fill="#0f4a32" stroke="none"/>
+        <path class="door" d="M341.5 110 v-5 a2 2 0 0 1 4 0 v5"/>
+        <path class="door" d="M326 110 v-3.5 a1.5 1.5 0 0 1 3 0 v3.5"/>
+        <rect class="door" x="357" y="104" width="3" height="3"/>
       </g>
-      <g fill="#5f8a64">
+      <g class="trees">
         <circle cx="62" cy="178" r="6"/><circle cx="72" cy="182" r="4.5"/><circle cx="160" cy="150" r="5"/>
         <circle cx="232" cy="122" r="5"/><circle cx="240" cy="127" r="3.6"/><circle cx="300" cy="150" r="5.5"/>
       </g>
-      <path id="road" d="${ROUTE}" fill="none" stroke="#fbf6ea" stroke-width="7" stroke-linecap="round"/>
-      <path d="${ROUTE}" fill="none" stroke="#b9a77d" stroke-width="1.4" stroke-dasharray="3 5" stroke-linecap="round"/>
-      <path id="roadDone" d="${ROUTE}" fill="none" stroke="#0f4a32" stroke-width="3" stroke-linecap="round"/>
+      <path id="road" class="road" d="${ROUTE}" fill="none" stroke-width="7" stroke-linecap="round"/>
+      <path class="road-dash" d="${ROUTE}" fill="none" stroke-width="1.4" stroke-dasharray="3 5" stroke-linecap="round"/>
+      <path id="roadDone" class="road-done" d="${ROUTE}" fill="none" stroke-width="3" stroke-linecap="round"/>
       <g id="mileDots"></g>
-      <text x="14" y="223" font-family="Fraunces, serif" font-style="italic" font-size="14" fill="#0f4a32">Nazareth</text>
-      <text x="388" y="132" text-anchor="end" font-family="Fraunces, serif" font-style="italic" font-size="14" fill="#0f4a32">Bethlehem</text>
+      <text class="m-label" x="14" y="223" font-family="Fraunces, serif" font-style="italic" font-size="14">Nazareth</text>
+      <text class="m-label" x="388" y="132" text-anchor="end" font-family="Fraunces, serif" font-style="italic" font-size="14">Bethlehem</text>
       <g id="marker" class="marker">
-        <circle r="9" fill="#fff" stroke="#0f4a32" stroke-width="2"/><circle r="3.6" fill="#a8781f"/>
-        <text id="markerText" y="-14" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="14" fill="#0f4a32" paint-order="stroke" stroke="#fbf6ea" stroke-width="3"></text>
+        <circle class="mk-ring" r="9" stroke-width="2"/><circle class="mk-dot" r="3.6"/>
+        <text id="markerText" class="mk-text" y="-14" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="14" paint-order="stroke" stroke-width="3"></text>
       </g>
     </svg>`;
   }
@@ -262,7 +355,7 @@ function renderMap(st) {
   $("#mileDots", map).innerHTML = dots.map((m) => {
     const p = road.getPointAtLength((m.mile / st.goal) * len);
     const on = st.done >= m.mile;
-    return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${on ? "#a8781f" : "#fbf6ea"}" stroke="#a8781f" stroke-width="1.3"/>`;
+    return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" class="mdot ${on ? "on" : ""}" stroke-width="1.3"/>`;
   }).join("");
   const p = road.getPointAtLength(len * f);
   $("#marker", map).style.transform = `translate(${p.x}px, ${p.y}px)`;
@@ -346,7 +439,7 @@ function commit() {
     save();
     const best = [...fresh].reverse().find((m) => m.kind) || fresh[fresh.length - 1];
     const [title, sub] = best.kind ? MSG[best.kind] : [`Mile ${best.mile}`, "Another gold circle."];
-    toast(title, sub);
+    if (best.kind) celebrate(best.kind, title, sub); else toast(title, sub);
   }
   renderMiles(fresh.map((m) => m.mile));
   renderProgress();
@@ -355,13 +448,63 @@ function commit() {
   for (const u of panels) u();
 }
 
+// ---------- Celebrations ----------
+// Quarter, half and three quarters get a moment; reaching Bethlehem gets the whole screen.
+function celebrate(kind, title, sub) {
+  const box = $("#celebrate");
+  const st = stats(state, when.day);
+  const arrived = kind === "goal";
+  const count = arrived ? 14 : 9;
+  const sparks = Array.from({ length: count }, (_, i) => {
+    const ang = (i / count) * 360 + (i % 2 ? 12 : 0);
+    const dist = (arrived ? 120 : 86) + (i % 3) * 18;
+    return `<i style="--a:${ang}deg;--d:${dist}px;--s:${0.5 + (i % 3) * 0.25}"></i>`;
+  }).join("");
+  box.className = `celebrate ${arrived ? "arrive" : "milestone"}`;
+  box.innerHTML = `<div class="cel-card" role="dialog" aria-modal="${arrived}" aria-labelledby="celTitle" tabindex="-1">
+      <div class="cel-star"><span class="sparks" aria-hidden="true">${sparks}</span>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#star"/></svg></div>
+      ${arrived ? `<p class="cel-kicker">${fmt(st.done)} miles · ${st.read} chapters of Luke</p>` : ""}
+      <h2 id="celTitle">${esc(title)}</h2>
+      <p class="cel-sub">${esc(sub)}</p>
+      ${arrived
+        ? `<p class="cel-note">${state.name ? `${esc(state.name)}, every` : "Every"} step from Nazareth counted. Keep walking with Luke through Christmas.</p>
+           <button type="button" class="btn primary wide" data-cel-close>Keep walking</button>`
+        : `<p class="cel-gap">${fmt(st.remaining)} miles to Bethlehem</p>`}
+    </div>`;
+  box.hidden = false;
+  requestAnimationFrame(() => box.classList.add("in"));
+  const close = () => {
+    clearTimeout(box._t);
+    box.classList.remove("in");
+    setTimeout(() => { box.hidden = true; box.innerHTML = ""; }, calm() ? 0 : 220);
+    document.removeEventListener("keydown", onKey);
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  box.onclick = (e) => { if (!arrived || e.target === box || e.target.closest("[data-cel-close]")) close(); };
+  if (arrived) { $("[data-cel-close]", box).focus({ preventScroll: true, focusVisible: false }); if (navigator.vibrate) navigator.vibrate([60, 60, 60, 60, 180]); }
+  else { clearTimeout(box._t); box._t = setTimeout(close, 3200); }
+}
+
 // ---------- Name + goal ----------
 const nameIn = $("#name"), goalIn = $("#goal");
 nameIn.value = state.name;
 goalIn.value = state.goal;
 nameIn.addEventListener("input", () => { state.name = nameIn.value; save(); });
+const goalErr = $("#goalError");
+// Checked when you leave the box: a bad goal shakes and explains instead of quietly turning into 90.
 goalIn.addEventListener("change", () => {
-  state.goal = clampGoal(goalIn.value);
+  const n = Number(goalIn.value.trim());
+  if (!Number.isInteger(n) || n < 1 || n > 300) {
+    goalErr.textContent = "Pick a goal from 1 to 300 miles.";
+    goalErr.hidden = false;
+    shake(goalIn.closest(".line-field"));
+    goalIn.value = state.goal;
+    return;
+  }
+  goalErr.hidden = true;
+  state.goal = clampGoal(n);
   goalIn.value = state.goal;
   // Don't fire celebrations for miles already walked just because the goal moved.
   const t = totalMiles(state);
@@ -369,6 +512,8 @@ goalIn.addEventListener("change", () => {
   commit();
 });
 goalIn.addEventListener("focus", () => goalIn.select());
+goalIn.addEventListener("input", () => { goalErr.hidden = true; });
+for (const inp of [nameIn, goalIn]) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
 
 // ---------- Hymns ----------
 const HYMNS = ["Silent Night", "O Little Town of Bethlehem", "Away in a Manger", "Joy to the World", "Far, Far Away on Judea’s Plains",
@@ -383,6 +528,27 @@ $("#exportBtn").onclick = () => {
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `walk-to-bethlehem-${when.year}.json` });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  flash($("#exportBtn"), "Backup saved");
+};
+// Swap a text button's label for a short confirmation, then put it back.
+function flash(b, text) {
+  b._label ??= b.textContent;
+  b.textContent = text;
+  b.classList.add("flashed");
+  clearTimeout(b._ft);
+  b._ft = setTimeout(() => { b.textContent = b._label; b.classList.remove("flashed"); }, 2000);
+}
+$("#shareBtn").onclick = async () => {
+  const b = $("#shareBtn");
+  const url = "https://bethlehem.softlockedlive.com/";
+  const data = { title: "Walk to Bethlehem", text: "90 miles in 24 days, reading Luke along the way. Walk with me?", url };
+  try {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share(data); return; }
+    await navigator.clipboard.writeText(url);
+    flash(b, "Link copied");
+  } catch (e) {
+    if (e?.name !== "AbortError") toast("Couldn't copy the link", url);
+  }
 };
 $("#importBtn").onclick = () => $("#importFile").click();
 $("#importFile").onchange = async (e) => {
@@ -400,21 +566,59 @@ $("#importFile").onchange = async (e) => {
     toast("Restored", `${fmt(totalMiles(state))} miles back on the road.`);
   } catch { toast("That file didn't work", "Pick a backup saved from this page."); }
 };
-$("#resetBtn").onclick = () => {
-  if (!confirm("Erase all miles, checkmarks and reflections on this device?")) return;
-  state = blankState();
-  nameIn.value = ""; goalIn.value = state.goal;
-  save(); renderAll();
-};
+// Start over: press and hold for a second. A tap only explains.
+{
+  const b = $("#resetBtn");
+  let timer = null;
+  const HOLD = 1000;
+  const cancel = () => { clearTimeout(timer); timer = null; b.classList.remove("holding"); };
+  b.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    b.setPointerCapture?.(e.pointerId);
+    b.classList.add("holding");
+    timer = setTimeout(() => {
+      timer = null;
+      b.classList.remove("holding");
+      state = blankState();
+      nameIn.value = ""; goalIn.value = state.goal;
+      save(); renderAll();
+      $("#trail").scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
+      toast("Fresh start", "Back in Nazareth. Everything on this device was erased.");
+    }, HOLD);
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => {
+    if (timer) { cancel(); toast("Keep holding to start over", "This erases all miles and reflections on this device."); }
+  });
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+  // Keyboard: Enter/Space works as a hold too.
+  b.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && !timer && !e.repeat) {
+      e.preventDefault();
+      b.dispatchEvent(new PointerEvent("pointerdown", { button: 0, pointerId: 1 }));
+    }
+  });
+  b.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") b.dispatchEvent(new PointerEvent("pointerup")); });
+}
 
 // ---------- Toast ----------
-let toastTimer;
+// Stays while a finger or pointer rests on it; tap to dismiss.
+let toastTimer, toastLeft = 0, toastStarted = 0;
+const hideToast = () => { clearTimeout(toastTimer); $("#toast").classList.remove("show"); };
+const runToast = (ms) => { clearTimeout(toastTimer); toastLeft = ms; toastStarted = Date.now(); toastTimer = setTimeout(hideToast, ms); };
 export function toast(title, sub = "") {
   const t = $("#toast");
   t.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><use href="#star"/></svg><div><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
+  t.classList.remove("show");
+  void t.offsetWidth;
   t.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 3600);
+  runToast(4000);
+}
+{
+  const t = $("#toast");
+  const pause = () => { clearTimeout(toastTimer); toastLeft = Math.max(1200, toastLeft - (Date.now() - toastStarted)); };
+  t.addEventListener("pointerenter", pause);
+  t.addEventListener("pointerleave", () => { if (t.classList.contains("show")) runToast(toastLeft); });
+  t.addEventListener("click", hideToast);
 }
 
 // ---------- Journey Mode ----------
@@ -447,4 +651,18 @@ document.addEventListener("visibilitychange", () => {
   if (w.day !== when.day || w.phase !== when.phase) { when = w; renderAll(); }
 });
 
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+// Closing the app mid-entry keeps what was typed.
+// Only flushes words still waiting to be saved, so it never writes over another tab.
+const flush = () => { if (unsaved) save(); };
+addEventListener("pagehide", flush);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+// Another tab (or the installed app) changed progress: show it here too.
+addEventListener("storage", (e) => {
+  if (e.key !== KEY || document.querySelector("#journey:not([hidden])")) return;
+  state = load();
+  nameIn.value = state.name; goalIn.value = state.goal;
+  renderAll();
+});
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
+  navigator.serviceWorker.register("sw.js");

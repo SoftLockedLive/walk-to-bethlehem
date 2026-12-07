@@ -66,8 +66,9 @@ function renderSetup() {
     <span class="j-label">Distance</span>
     <div class="chips" role="group" aria-label="Distance">
       ${DISTANCES.map((d) => `<button class="chip" data-dist="${d}" aria-pressed="${j.distance === d}">${fmt(d)} mi</button>`).join("")}
-      <label class="chip-input ${custom ? "on" : ""}">Other <input data-custom inputmode="decimal" value="${custom ? fmt(j.distance) : ""}" aria-label="Custom distance in miles"> mi</label>
+      <label class="chip-input ${custom ? "on" : ""}">Other <input data-custom inputmode="decimal" enterkeyhint="done" value="${custom ? fmt(j.distance) : ""}" aria-label="Custom distance in miles"> mi</label>
     </div>
+    <p class="field-error" data-custom-err role="alert" hidden>Pick a distance from 0.1 to 30 miles.</p>
 
     ${tread ? `<span class="j-label">Hills</span>
     <div class="seg" role="group" aria-label="How steep">
@@ -109,10 +110,20 @@ function renderSetup() {
     renderSetup();
   };
   $("[data-custom]").onchange = (e) => {
-    const d = parseMiles(e.target.value);
-    if (d >= 0.1) { j.distance = Math.min(d, 30); ctx.save(); }
+    const raw = e.target.value.trim();
+    const d = parseMiles(raw);
+    if (!raw) return renderSetup();
+    if (!/^\d*([.,]\d+)?$|^\d+[.,]?$/.test(raw) || d < 0.1 || d > 30) {
+      const box = e.target.closest(".chip-input");
+      box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+      e.target.value = "";
+      $("[data-custom-err]").hidden = false;
+      return;
+    }
+    j.distance = d; ctx.save();
     renderSetup();
   };
+  $("[data-custom]").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } };
   const sp = root.querySelector("[data-speed-in]");
   if (sp) sp.onchange = (e) => { j.speed = clampSpeed(parseFloat(e.target.value) || j.speed); ctx.save(); renderSetup(); };
   const g = $("[data-gps]");
@@ -158,22 +169,22 @@ function profileSvg(plan, progress, current = -1) {
   }
   const area = `${d} L592 120 L8 120 Z`;
   const px = 8 + Math.max(0, Math.min(1, progress)) * 584;
-  const ticks = pts.slice(1, -1).map(([x]) => `<line x1="${x}" x2="${x}" y1="112" y2="120" stroke="#9fb3a6" stroke-width="1"/>`).join("");
+  const ticks = pts.slice(1, -1).map(([x]) => `<line x1="${x}" x2="${x}" y1="112" y2="120" style="stroke:var(--future-line)" stroke-width="1"/>`).join("");
   const nums = pts.slice(0, -1).map(([x], i) => {
     const xm = (x + pts[i + 1][0]) / 2;
     const on = i === current;
-    return `<text x="${xm}" y="134" text-anchor="middle" font-size="12" font-family="Inter, sans-serif" font-weight="${on ? 700 : 500}" fill="${on ? "#8a6113" : "#5d6660"}">${i + 1}</text>`;
+    return `<text x="${xm}" y="134" text-anchor="middle" font-size="12" font-family="Inter, sans-serif" font-weight="${on ? 700 : 500}" style="fill:var(${on ? "--gold-ink" : "--muted"})">${i + 1}</text>`;
   }).join("");
   return `<svg viewBox="0 0 600 140" role="img" aria-label="Sketch of the route's hills">
     <defs><clipPath id="walked"><rect x="0" y="0" width="${progress >= 0 ? px : 0}" height="140"/></clipPath></defs>
-    <path d="${area}" fill="#e6eee8"/>
-    <path d="${area}" fill="#c4d6c9" clip-path="url(#walked)"/>
-    <path d="${d}" fill="none" stroke="#9fb3a6" stroke-width="2"/>
-    <path d="${d}" fill="none" stroke="#0f4a32" stroke-width="3" clip-path="url(#walked)"/>
+    <path d="${area}" style="fill:var(--green-soft)"/>
+    <path d="${area}" style="fill:var(--hill-2)" clip-path="url(#walked)"/>
+    <path d="${d}" fill="none" style="stroke:var(--future-line)" stroke-width="2"/>
+    <path d="${d}" fill="none" style="stroke:var(--green)" stroke-width="3" clip-path="url(#walked)"/>
     ${ticks}${nums}
-    <g transform="translate(578 ${pts[pts.length - 1][1] - 16}) scale(.36)" color="#a8781f"><use href="#star" width="64" height="64"/></g>
-    ${progress >= 0 ? `<line x1="${px}" x2="${px}" y1="10" y2="120" stroke="#a8781f" stroke-width="1.5" stroke-dasharray="3 3"/>
-      <circle cx="${px}" cy="${yAt(pts, px)}" r="7" fill="#fff" stroke="#0f4a32" stroke-width="2.5"/>` : ""}
+    <g transform="translate(578 ${pts[pts.length - 1][1] - 16}) scale(.36)" style="color:var(--gold)"><use href="#star" width="64" height="64"/></g>
+    ${progress >= 0 ? `<line x1="${px}" x2="${px}" y1="10" y2="120" style="stroke:var(--gold)" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <circle cx="${px}" cy="${yAt(pts, px)}" r="7" style="fill:var(--card);stroke:var(--green)" stroke-width="2.5"/>` : ""}
   </svg>`;
 }
 function yAt(pts, x) {
@@ -399,7 +410,7 @@ function renderFinish() {
       <label><input data-log inputmode="decimal" value="${fmt(dist)}" aria-label="Miles to add"><span class="unit">mi</span></label>
       <button type="button" data-step="0.05" aria-label="More">+</button>
     </div>
-    <button class="btn gold wide" data-save>Add these miles</button>` : `<button class="btn primary wide" data-discard>Done</button>`}
+    <button class="btn primary wide" data-save><span class="btn-label">Add these miles</span></button>` : `<button class="btn primary wide" data-discard>Done</button>`}
     <button class="btn wide" data-keep>Keep walking</button>
     ${canLog ? `<button class="link" data-discard style="margin-top:14px">Don't add them</button>` : ""}
   </div>`;
@@ -410,14 +421,27 @@ function renderFinish() {
     const inp = $("[data-log]");
     if (b.dataset.step) inp.value = fmt(parseMiles(round2(parseMiles(inp.value) + Number(b.dataset.step))));
     else if (b.hasAttribute("data-save")) {
+      // Logs exactly once, however many times it's tapped: the button locks, spins, then checks.
+      if (b.disabled || !ctx.state.session) return;
       const miles = parseMiles(inp.value);
       const day = s.day;
       ctx.state.session = null;
       ctx.save();
-      hide();
-      ctx.toast(`${fmt(miles)} miles added`, day === CHRISTMAS ? "Merry Christmas." : `Dec ${day} · Luke ${day}`);
-      if (miles > 0) ctx.onLog(miles, day); // after, so a milestone toast wins
+      for (const x of root.querySelectorAll("button, input")) x.disabled = true;
+      b.classList.add("busy");
+      b.setAttribute("aria-busy", "true");
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => {
+        b.classList.replace("busy", "ok");
+        b.querySelector(".btn-label").textContent = "Added";
+        setTimeout(() => {
+          hide();
+          ctx.toast(`${fmt(miles)} miles added`, day === CHRISTMAS ? "Merry Christmas." : `Dec ${day} · Luke ${day}`);
+          if (miles > 0) ctx.onLog(miles, day); // after, so a milestone celebration wins
+        }, calm ? 250 : 650);
+      }, calm ? 0 : 380);
     } else if (b.hasAttribute("data-discard")) {
+      if (!ctx.state.session) return;
       ctx.state.session = null;
       ctx.save();
       hide();

@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Walk to Bethlehem</title>
 <meta name="description" content="90 miles in 24 days. Read a chapter of Luke, then walk with it.">
-<meta name="theme-color" content="#FBF7EE">
+<meta name="theme-color" content="#fcfaf5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1814" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Walk to Bethlehem">
+<meta property="og:description" content="90 miles in 24 days. Read a chapter of Luke, then walk with it.">
+<meta property="og:url" content="https://bethlehem.softlockedlive.com/">
+<meta property="og:image" content="https://bethlehem.softlockedlive.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A road winding from Nazareth to Bethlehem under a gold star">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -18,7 +29,6 @@
 <main class="page" id="page">
   <header class="masthead">
     <div>
-      <p class="eyebrow" id="eyebrow">Dec 1–24 · 90 miles</p>
       <h1>Walk to Bethlehem</h1>
       <p class="tagline"><span id="goalWords">90 miles</span> inspired by Mary &amp; Joseph’s journey</p>
     </div>
@@ -29,6 +39,9 @@
     <label class="line-field name">Name <input id="name" autocomplete="given-name" maxlength="40" spellcheck="false"></label>
     <label class="line-field goal">My goal <input id="goal" inputmode="numeric" maxlength="3"> miles</label>
   </div>
+  <p class="field-error" id="goalError" role="alert" hidden></p>
+
+  <section id="trail" class="trail" aria-label="How far you've come"></section>
 
   <section id="today" class="today" aria-live="polite"></section>
 
@@ -78,9 +91,11 @@
   <footer class="foot">
     <p class="grace">Grace, not guilt. Miss a day? Just pick back up.</p>
     <p class="foot-tools">
+      <button type="button" id="shareBtn" class="link">Invite a friend</button>
       <button type="button" id="exportBtn" class="link">Back up</button>
       <button type="button" id="importBtn" class="link">Restore</button>
-      <button type="button" id="resetBtn" class="link">Start over</button>
+      <button type="button" id="resetBtn" class="link hold" aria-describedby="resetHint"><span>Hold to start over</span></button>
+      <span id="resetHint" class="sr">Press and hold for one second to erase everything on this device.</span>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </p>
   </footer>
@@ -95,6 +110,9 @@
 <section id="journey" class="journey" hidden aria-label="Journey Mode"></section>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- Milestone + arrival celebrations -->
+<div id="celebrate" class="celebrate" hidden></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="star" viewBox="0 0 64 64">

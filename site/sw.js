@@ -1,6 +1,6 @@
 // Keeps the walk working with no signal. Files come from the cache straight away and
 // refresh in the background, so a new version shows up on the next open.
-const CACHE = "bethlehem-v2";
+const CACHE = "bethlehem-v3";
 const FILES = ["./", "style.css", "app.js", "logic.js", "journey.js", "manifest.json", "icon.svg", "icon-192.png",
   "fonts/fraunces-normal.woff2", "fonts/fraunces-italic.woff2", "fonts/inter-normal.woff2"];
 
@@ -22,7 +22,7 @@ self.addEventListener("fetch", (e) => {
       const hit = await cache.match(e.request, { ignoreSearch: true });
       const fresh = fetch(e.request)
         .then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; })
-        .catch(() => hit);
+        .catch(() => hit || (e.request.mode === "navigate" ? cache.match("./") : Response.error()));
       return hit || fresh;
     })
   );
