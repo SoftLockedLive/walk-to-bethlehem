@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Walk to Bethlehem</title>
+<meta name="description" content="90 miles in 24 days. Read a chapter of Luke, then walk with it.">
+<meta name="theme-color" content="#FBF7EE">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/fraunces-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main class="page" id="page">
+  <header class="masthead">
+    <div>
+      <p class="eyebrow" id="eyebrow">Dec 1–24 · 90 miles</p>
+      <h1>Walk to Bethlehem</h1>
+      <p class="tagline"><span id="goalWords">90 miles</span> inspired by Mary &amp; Joseph’s journey</p>
+    </div>
+    <svg class="star" viewBox="0 0 64 64" aria-hidden="true"><use href="#star"/></svg>
+  </header>
+
+  <div class="namebar">
+    <label class="line-field name">Name <input id="name" autocomplete="given-name" maxlength="40" spellcheck="false"></label>
+    <label class="line-field goal">My goal <input id="goal" inputmode="numeric" maxlength="3"> miles</label>
+  </div>
+
+  <section id="today" class="today" aria-live="polite"></section>
+
+  <section class="block" aria-labelledby="h-progress">
+    <div class="block-head">
+      <h2 id="h-progress">The road to Bethlehem</h2>
+    </div>
+    <div class="road">
+      <div id="progress" class="progress"></div>
+      <div id="map" class="map"></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-miles">
+    <div class="block-head">
+      <h2 id="h-miles">Color in every mile</h2>
+      <p class="aside" id="perDayAside">About 3.75 miles a day</p>
+    </div>
+    <ol id="miles" class="miles"></ol>
+  </section>
+
+  <section class="block" aria-labelledby="h-days">
+    <div class="block-head">
+      <h2 id="h-days">Daily miles + Luke</h2>
+      <p class="aside">Read one chapter, then walk with it</p>
+    </div>
+    <ol id="days" class="days"></ol>
+    <button id="christmasCard" class="christmas-card" type="button"></button>
+  </section>
+
+  <section class="block" aria-labelledby="h-ideas">
+    <div class="block-head"><h2 id="h-ideas">Ideas for your walk</h2></div>
+    <ul class="ideas">
+      <li>Pray for someone by name</li>
+      <li>Play Christmas hymns</li>
+      <li>Replay today’s Luke chapter</li>
+      <li>Name 3 things you’re thankful for</li>
+      <li>Invite a friend or neighbor</li>
+      <li>Walk 5 quiet minutes, no phone</li>
+    </ul>
+    <details class="hymns">
+      <summary>Hymns to walk with</summary>
+      <ul id="hymns"></ul>
+    </details>
+  </section>
+
+  <footer class="foot">
+    <p class="grace">Grace, not guilt. Miss a day? Just pick back up.</p>
+    <p class="foot-tools">
+      <button type="button" id="exportBtn" class="link">Back up</button>
+      <button type="button" id="importBtn" class="link">Restore</button>
+      <button type="button" id="resetBtn" class="link">Start over</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </p>
+  </footer>
+</main>
+
+<!-- One day: chapter, miles, reflection -->
+<dialog id="daySheet" class="sheet" aria-labelledby="sheetTitle">
+  <form method="dialog" class="sheet-inner" id="dayForm"></form>
+</dialog>
+
+<!-- Journey Mode takes over the screen -->
+<section id="journey" class="journey" hidden aria-label="Journey Mode"></section>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="star" viewBox="0 0 64 64">
+    <path d="M32 2 C33.6 24 40 30.4 62 32 C40 33.6 33.6 40 32 62 C30.4 40 24 33.6 2 32 C24 30.4 30.4 24 32 2Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+    <circle cx="32" cy="32" r="2.6" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2" fill="currentColor"/><path d="M10 21l2-6 3 3v4M8 12l2-4 4 1 2 4 3 1M12 15l-1-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+</body>
+</html>

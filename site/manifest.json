@@ -1,0 +1,15 @@
+{
+  "name": "Walk to Bethlehem",
+  "short_name": "Bethlehem",
+  "description": "90 miles in 24 days. Read a chapter of Luke, then walk with it.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fcfaf5",
+  "theme_color": "#fcfaf5",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
