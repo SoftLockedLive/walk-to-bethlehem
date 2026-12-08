@@ -1,8 +1,8 @@
 // Keeps the walk working with no signal. Files come from the cache straight away and
 // refresh in the background, so a new version shows up on the next open.
-const CACHE = "bethlehem-v3";
+const CACHE = "bethlehem-v4";
 const FILES = ["./", "style.css", "app.js", "logic.js", "journey.js", "manifest.json", "icon.svg", "icon-192.png",
-  "fonts/fraunces-normal.woff2", "fonts/fraunces-italic.woff2", "fonts/inter-normal.woff2"];
+  "fonts/overpass-latin.woff2", "fonts/overpass-italic-latin.woff2"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

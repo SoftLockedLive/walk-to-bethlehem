@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Walk to Bethlehem</title>
 <meta name="description" content="90 miles in 24 days. Read a chapter of Luke, then walk with it.">
-<meta name="theme-color" content="#fcfaf5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e1814" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f5f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121820" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Walk to Bethlehem">
@@ -15,65 +15,46 @@
 <meta property="og:image" content="https://bethlehem.softlockedlive.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A road winding from Nazareth to Bethlehem under a gold star">
+<meta property="og:image:alt" content="A survey map of the road from Nazareth down the Jordan valley to Bethlehem, drawn in red">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preload" href="fonts/fraunces-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/inter-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/overpass-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<main class="page" id="page">
-  <header class="masthead">
-    <div>
-      <h1>Walk to Bethlehem</h1>
-      <p class="tagline"><span id="goalWords">90 miles</span> inspired by Mary &amp; Joseph’s journey</p>
+<main class="sheet-page" id="page">
+  <header class="title-block">
+    <h1>Walk to Bethlehem</h1>
+    <p class="subtitle"><span id="goalWords">90 miles</span> from Nazareth in 24 days, reading Luke along the way</p>
+    <div class="namebar">
+      <label class="line-field name"><span>Walker</span> <input id="name" autocomplete="given-name" maxlength="40" spellcheck="false"></label>
+      <label class="line-field goal"><span>Goal</span> <input id="goal" inputmode="numeric" maxlength="3"> <span>miles</span></label>
     </div>
-    <svg class="star" viewBox="0 0 64 64" aria-hidden="true"><use href="#star"/></svg>
+    <p class="field-error" id="goalError" role="alert" hidden></p>
   </header>
 
-  <div class="namebar">
-    <label class="line-field name">Name <input id="name" autocomplete="given-name" maxlength="40" spellcheck="false"></label>
-    <label class="line-field goal">My goal <input id="goal" inputmode="numeric" maxlength="3"> miles</label>
-  </div>
-  <p class="field-error" id="goalError" role="alert" hidden></p>
+  <!-- The map's scale bar is the progress bar; it sticks to the top while you scroll south. -->
+  <div id="scale" class="scale"></div>
 
-  <section id="trail" class="trail" aria-label="How far you've come"></section>
-
-  <section id="today" class="today" aria-live="polite"></section>
-
-  <section class="block" aria-labelledby="h-progress">
-    <div class="block-head">
-      <h2 id="h-progress">The road to Bethlehem</h2>
-    </div>
-    <div class="road">
-      <div id="progress" class="progress"></div>
-      <div id="map" class="map"></div>
-    </div>
+  <section class="key" aria-labelledby="h-key">
+    <h2 id="h-key">Key</h2>
+    <dl id="key" class="key-list"></dl>
   </section>
 
-  <section class="block" aria-labelledby="h-miles">
-    <div class="block-head">
-      <h2 id="h-miles">Color in every mile</h2>
-      <p class="aside" id="perDayAside">About 3.75 miles a day</p>
+  <section class="route" aria-labelledby="h-route">
+    <h2 id="h-route" class="sr">The road, day by day</h2>
+    <div class="route-map" id="routeMap">
+      <svg class="terrain" id="terrain" aria-hidden="true"></svg>
+      <ol id="stops" class="stops"></ol>
     </div>
-    <ol id="miles" class="miles"></ol>
+    <p class="route-note">One likely road, down the Jordan valley. Luke doesn’t say which way they went.</p>
   </section>
 
-  <section class="block" aria-labelledby="h-days">
-    <div class="block-head">
-      <h2 id="h-days">Daily miles + Luke</h2>
-      <p class="aside">Read one chapter, then walk with it</p>
-    </div>
-    <ol id="days" class="days"></ol>
-    <button id="christmasCard" class="christmas-card" type="button"></button>
-  </section>
-
-  <section class="block" aria-labelledby="h-ideas">
-    <div class="block-head"><h2 id="h-ideas">Ideas for your walk</h2></div>
+  <section class="notes" aria-labelledby="h-notes">
+    <h2 id="h-notes">Notes for the road</h2>
     <ul class="ideas">
       <li>Pray for someone by name</li>
       <li>Play Christmas hymns</li>
@@ -111,19 +92,15 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<!-- Milestone + arrival celebrations -->
+<!-- Milestone stamps + the arrival -->
 <div id="celebrate" class="celebrate" hidden></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="star" viewBox="0 0 64 64">
-    <path d="M32 2 C33.6 24 40 30.4 62 32 C40 33.6 33.6 40 32 62 C30.4 40 24 33.6 2 32 C24 30.4 30.4 24 32 2Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
-    <circle cx="32" cy="32" r="2.6" fill="currentColor"/>
-  </symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></symbol>
   <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2" fill="currentColor"/><path d="M10 21l2-6 3 3v4M8 12l2-4 4 1 2 4 3 1M12 15l-1-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></symbol>
 </svg>
 </body>
 </html>

@@ -52,7 +52,7 @@ function renderSetup() {
   const tread = j.mode === "treadmill";
   const custom = !DISTANCES.includes(j.distance);
   root.innerHTML = `<div class="j-wrap">
-    <div class="j-top"><p class="eyebrow">Journey Mode</p>
+    <div class="j-top"><p class="bar-title">Journey Mode</p>
       <button class="icon-btn" data-close aria-label="Close">${icon("i-x")}</button></div>
     <h2 class="j-title">${day === CHRISTMAS ? "One last walk" : "Your journey today"}</h2>
     <p class="j-sub">${day >= 1 && day <= 24 ? `Walk with Luke ${day}.` : day === CHRISTMAS ? "Into Bethlehem." : "Try a walk before December 1."}</p>
@@ -90,7 +90,7 @@ function renderSetup() {
 
     <span class="j-label">The route</span>
     <div class="profile">${profileSvg(plan, -1)}</div>
-    <ol class="route">${plan.map((s) => routeRow(s, tread, 0)).join("")}</ol>
+    <ol class="route-legs">${plan.map((s) => routeRow(s, tread, 0)).join("")}</ol>
     <p class="fine">${tread ? "Inclines are suggestions, not the real road’s elevation. " : ""}Change or skip any leg as you go.</p>
 
     <div class="j-start"><button class="btn primary wide" data-start>${icon("i-walk")} Start walking</button></div>
@@ -139,7 +139,7 @@ const speedStepper = (v) => `<div class="stepper">
 
 function routeRow(s, tread, offset, cls = "") {
   return `<li class="${cls}"><span class="rn">${s.name}</span>
-    <span class="rt">${s.terrain} · ${fmt(round2(s.end - s.start))} mi</span>
+    <span class="rt">${s.terrain} <span class="sep">·</span> ${fmt(round2(s.end - s.start))} mi</span>
     <span class="ri">${tread ? inclineText(s.incline, offset) : ""}<small>${tread ? "incline" : s.cue}</small></span></li>`;
 }
 
@@ -169,22 +169,22 @@ function profileSvg(plan, progress, current = -1) {
   }
   const area = `${d} L592 120 L8 120 Z`;
   const px = 8 + Math.max(0, Math.min(1, progress)) * 584;
-  const ticks = pts.slice(1, -1).map(([x]) => `<line x1="${x}" x2="${x}" y1="112" y2="120" style="stroke:var(--future-line)" stroke-width="1"/>`).join("");
+  const ticks = pts.slice(1, -1).map(([x]) => `<line x1="${x}" x2="${x}" y1="112" y2="120" style="stroke:var(--rule)" stroke-width="1"/>`).join("");
   const nums = pts.slice(0, -1).map(([x], i) => {
     const xm = (x + pts[i + 1][0]) / 2;
     const on = i === current;
-    return `<text x="${xm}" y="134" text-anchor="middle" font-size="12" font-family="Inter, sans-serif" font-weight="${on ? 700 : 500}" style="fill:var(${on ? "--gold-ink" : "--muted"})">${i + 1}</text>`;
+    return `<text x="${xm}" y="134" text-anchor="middle" font-size="12" font-family="Overpass, sans-serif" font-weight="${on ? 700 : 500}" style="fill:var(${on ? "--road" : "--muted"})">${i + 1}</text>`;
   }).join("");
   return `<svg viewBox="0 0 600 140" role="img" aria-label="Sketch of the route's hills">
     <defs><clipPath id="walked"><rect x="0" y="0" width="${progress >= 0 ? px : 0}" height="140"/></clipPath></defs>
-    <path d="${area}" style="fill:var(--green-soft)"/>
-    <path d="${area}" style="fill:var(--hill-2)" clip-path="url(#walked)"/>
-    <path d="${d}" fill="none" style="stroke:var(--future-line)" stroke-width="2"/>
-    <path d="${d}" fill="none" style="stroke:var(--green)" stroke-width="3" clip-path="url(#walked)"/>
+    <path d="${area}" style="fill:var(--land)"/>
+    <path d="${area}" style="fill:color-mix(in srgb, var(--road) 22%, var(--land))" clip-path="url(#walked)"/>
+    <path d="${d}" fill="none" style="stroke:var(--road-ahead)" stroke-width="2" stroke-dasharray="6 5"/>
+    <path d="${d}" fill="none" style="stroke:var(--road)" stroke-width="4" clip-path="url(#walked)"/>
     ${ticks}${nums}
-    <g transform="translate(578 ${pts[pts.length - 1][1] - 16}) scale(.36)" style="color:var(--gold)"><use href="#star" width="64" height="64"/></g>
-    ${progress >= 0 ? `<line x1="${px}" x2="${px}" y1="10" y2="120" style="stroke:var(--gold)" stroke-width="1.5" stroke-dasharray="3 3"/>
-      <circle cx="${px}" cy="${yAt(pts, px)}" r="7" style="fill:var(--card);stroke:var(--green)" stroke-width="2.5"/>` : ""}
+    <rect x="${pts[pts.length - 1][0] - 7}" y="${pts[pts.length - 1][1] - 7}" width="14" height="14" style="fill:var(--ink)"/><rect x="${pts[pts.length - 1][0] - 3}" y="${pts[pts.length - 1][1] - 3}" width="6" height="6" style="fill:var(--paper)"/>
+    ${progress >= 0 ? `<line x1="${px}" x2="${px}" y1="10" y2="120" style="stroke:var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>
+      <circle cx="${px}" cy="${yAt(pts, px)}" r="7" style="fill:var(--road);stroke:var(--paper)" stroke-width="2.5"/>` : ""}
   </svg>`;
 }
 function yAt(pts, x) {
@@ -232,10 +232,9 @@ function renderSession() {
   const s = S();
   const tread = s.mode === "treadmill";
   root.innerHTML = `<div class="j-wrap">
-    <div class="j-top"><p class="eyebrow"><span data-leg></span> <span data-paused></span></p>
+    <div class="j-top"><p class="bar-title"><span data-leg></span><span data-paused></span></p>
       <button class="icon-btn" data-end aria-label="End walk">${icon("i-x")}</button></div>
-    <div class="terrain-card">
-      <p class="eyebrow">Now</p>
+    <div class="terrain-band">
       <p class="terrain-name" data-name></p>
       <p class="terrain-sub" data-terrain></p>
       <div class="incline">
@@ -360,7 +359,7 @@ function tick() {
   $("[data-time]").textContent = clock(elapsed(s, t));
   $("[data-profile]").innerHTML = profileSvg(s.plan, dist / s.distance, i);
   $("[data-next]").innerHTML = next
-    ? `<span>Next: <b>${next.name}</b>${tread ? ` · ${inclineText(next.incline, s.offset)}` : ""}</span><span>${Math.max(0, next.start - dist).toFixed(2)} mi</span>`
+    ? `<span>Next: <b>${next.name}</b>${tread ? ` <span class="sep">·</span> ${inclineText(next.incline, s.offset)}` : ""}</span><span>${Math.max(0, next.start - dist).toFixed(2)} mi</span>`
     : `<span>Next: <b>Bethlehem</b></span><span>${Math.max(0, s.distance - dist).toFixed(2)} mi</span>`;
   $("[data-prompt]").textContent = seg.prompt;
   const pb = $("[data-pause]");
@@ -401,7 +400,6 @@ function renderFinish() {
   const reached = dist >= s.distance;
   const canLog = s.day >= 1;
   root.innerHTML = `<div class="j-wrap finish">
-    <svg class="star" viewBox="0 0 64 64" aria-hidden="true"><use href="#star"/></svg>
     <h2 class="j-title">${reached ? "You made it." : "Good walk."}</h2>
     <p class="j-sub">${fmt(dist)} miles in ${clock(s.elapsedMs)}</p>
     ${canLog ? `<span class="j-label">Add to ${s.day === CHRISTMAS ? "your celebration walk" : `Dec ${s.day}`}</span>
@@ -436,7 +434,7 @@ function renderFinish() {
         b.querySelector(".btn-label").textContent = "Added";
         setTimeout(() => {
           hide();
-          ctx.toast(`${fmt(miles)} miles added`, day === CHRISTMAS ? "Merry Christmas." : `Dec ${day} · Luke ${day}`);
+          ctx.toast(`${fmt(miles)} miles added`, day === CHRISTMAS ? "Merry Christmas." : `Dec ${day}, Luke ${day}`);
           if (miles > 0) ctx.onLog(miles, day); // after, so a milestone celebration wins
         }, calm ? 250 : 650);
       }, calm ? 0 : 380);
